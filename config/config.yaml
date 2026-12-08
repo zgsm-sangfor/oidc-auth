@@ -156,3 +156,20 @@ log:
 redirect:
   uris:
     "act_2026": "/credit/manager/annual-summary"
+
+# LoginService HTTP Hook synchronization configuration
+loginHook:
+  # Enable LoginService HTTP Hook receiver endpoint (default: false; route is not registered when disabled)
+  enabled: false
+
+  # Shared authentication secret; required when enabled is true (recommended via env LOGINHOOK_SECRET, >= 16 bytes)
+  secret: ""
+
+  # HTTP header name carrying the shared secret (default: X-Internal-Hook-Key)
+  headerName: "X-Internal-Hook-Key"
+
+  # Maximum request body size in bytes (default: 65536 / 64 KiB)
+  maxBodyBytes: 65536
+
+  # Maximum database write attempts (including initial try) on transient errors (default: 3)
+  dbRetryAttempts: 3

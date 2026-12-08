@@ -63,3 +63,10 @@ data:
       mchID: {{ .Values.sms.mchID | quote }}
       templateID: {{ .Values.sms.templateID | quote }}
       sendURL: {{ .Values.sms.sendURL | quote }}
+    {{- $loginHook := .Values.loginHook | default dict }}
+    loginHook:
+      enabled: {{ $loginHook.enabled | default false }}
+      secret: {{ $loginHook.secret | default "" | quote }}
+      headerName: {{ $loginHook.headerName | default "X-Internal-Hook-Key" | quote }}
+      maxBodyBytes: {{ $loginHook.maxBodyBytes | default 65536 }}
+      dbRetryAttempts: {{ $loginHook.dbRetryAttempts | default 3 }}

@@ -148,6 +148,7 @@ var serveCmd = &cobra.Command{
 				HTTPClient:  initHTTPClient(nil),
 				IsPrivate:   globalConfig.Server.IsPrivate,
 				RedirectURL: globalConfig.Redirect.Uris,
+				LoginHook:   globalConfig.LoginHook,
 			}
 			if err := server.StartServer(); err != nil {
 				log.Error(nil, "Server error: %v", err)

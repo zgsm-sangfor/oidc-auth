@@ -22,6 +22,7 @@ type AppConfig struct {
 	Providers    map[string]ProviderConfig `json:"providers" mapstructure:"providers"`
 	QuotaManager QuotaConfig               `json:"quotaManager" mapstructure:"quotaManager"`
 	Redirect     RedirectConfig            `json:"redirect" mapstructure:"redirect"`
+	LoginHook    LoginHookConfig           `json:"loginHook" mapstructure:"loginHook"`
 }
 
 type Server struct {
@@ -106,6 +107,37 @@ type QuotaConfig struct {
 }
 
 const (
+	DefaultLoginHookHeaderName      = "X-Internal-Hook-Key"
+	DefaultLoginHookMaxBodyBytes    = int64(65536)
+	DefaultLoginHookDBRetryAttempts = 3
+)
+
+type LoginHookConfig struct {
+	Enabled         bool   `json:"enabled" mapstructure:"enabled"`
+	Secret          string `json:"secret" mapstructure:"secret"`
+	HeaderName      string `json:"headerName" mapstructure:"headerName"`
+	MaxBodyBytes    int64  `json:"maxBodyBytes" mapstructure:"maxBodyBytes"`
+	DBRetryAttempts int    `json:"dbRetryAttempts" mapstructure:"dbRetryAttempts"`
+}
+
+func (c *LoginHookConfig) NormalizeAndValidate() error {
+	c.HeaderName = strings.TrimSpace(c.HeaderName)
+	if c.HeaderName == "" {
+		c.HeaderName = DefaultLoginHookHeaderName
+	}
+	if c.MaxBodyBytes <= 0 {
+		c.MaxBodyBytes = DefaultLoginHookMaxBodyBytes
+	}
+	if c.DBRetryAttempts <= 0 {
+		c.DBRetryAttempts = DefaultLoginHookDBRetryAttempts
+	}
+	if c.Enabled && strings.TrimSpace(c.Secret) == "" {
+		return errors.New("loginHook.secret is required when loginHook.enabled is true")
+	}
+	return nil
+}
+
+const (
 	EnvPrefix         = ""
 	DefaultConfigDir  = "."
 	DefaultConfigName = "config"
@@ -114,35 +146,46 @@ const (
 
 func InitConfig(cfgFile string) (*AppConfig, error) {
 	cfg := new(AppConfig)
-	viper.SetDefault("serverPort", "8080")
-	viper.SetDefault("log.level", "info")
+	v := viper.New()
+	v.SetDefault("serverPort", "8080")
+	v.SetDefault("log.level", "info")
 
-	viper.SetDefault("database.maxIdleConns", 50)
-	viper.SetDefault("database.maxOpenConns", 300)
+	v.SetDefault("database.maxIdleConns", 50)
+	v.SetDefault("database.maxOpenConns", 300)
 
-	viper.SetEnvPrefix(EnvPrefix)
-	viper.AutomaticEnv()
-	viper.SetEnvKeyReplacer(strings.NewReplacer(".", "_")) // eg: DATABASE_HOST for database.host
+	v.SetDefault("loginHook.enabled", false)
+	v.SetDefault("loginHook.secret", "")
+	v.SetDefault("loginHook.headerName", DefaultLoginHookHeaderName)
+	v.SetDefault("loginHook.maxBodyBytes", DefaultLoginHookMaxBodyBytes)
+	v.SetDefault("loginHook.dbRetryAttempts", DefaultLoginHookDBRetryAttempts)
+
+	v.SetEnvPrefix(EnvPrefix)
+	v.AutomaticEnv()
+	v.SetEnvKeyReplacer(strings.NewReplacer(".", "_")) // eg: DATABASE_HOST for database.host
 
 	if cfgFile != "" {
-		viper.SetConfigFile(cfgFile)
+		v.SetConfigFile(cfgFile)
 	} else {
-		viper.AddConfigPath(DefaultConfigDir)
-		viper.SetConfigName(DefaultConfigName)
-		viper.SetConfigType(DefaultConfigType)
+		v.AddConfigPath(DefaultConfigDir)
+		v.SetConfigName(DefaultConfigName)
+		v.SetConfigType(DefaultConfigType)
 	}
 
-	if err := viper.ReadInConfig(); err != nil {
+	if err := v.ReadInConfig(); err != nil {
 		var configFileNotFoundError viper.ConfigFileNotFoundError
 		if errors.As(err, &configFileNotFoundError) {
 			log.Info(nil, "Config file not found, using defaults and environment variables.")
 		}
 	} else {
-		log.Info(nil, "Configuration loaded from: %s", viper.ConfigFileUsed())
+		log.Info(nil, "Configuration loaded from: %s", v.ConfigFileUsed())
 	}
 
-	if err := viper.Unmarshal(cfg); err != nil {
+	if err := v.Unmarshal(cfg); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal config: %w", err)
+	}
+
+	if err := cfg.LoginHook.NormalizeAndValidate(); err != nil {
+		return nil, fmt.Errorf("invalid loginHook config: %w", err)
 	}
 
 	log.Info(nil, "Configuration initialized and validated successfully.")

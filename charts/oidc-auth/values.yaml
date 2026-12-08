@@ -151,6 +151,23 @@ log:
   # Compress old log files to save disk space
   compress: true  # Compress old logs
 
+# LoginService HTTP Hook synchronization configuration
+loginHook:
+  # Enable LoginService HTTP Hook receiver endpoint (default: false; route is not registered when disabled)
+  enabled: false
+
+  # Shared authentication secret; required when enabled is true (prefer injecting via env LOGINHOOK_SECRET)
+  secret: ""
+
+  # HTTP header name carrying the shared secret (default: X-Internal-Hook-Key)
+  headerName: "X-Internal-Hook-Key"
+
+  # Maximum request body size in bytes (default: 65536 / 64 KiB)
+  maxBodyBytes: 65536
+
+  # Maximum database write attempts (including initial try) on transient errors (default: 3)
+  dbRetryAttempts: 3
+
 service:
   type: ClusterIP
   port: 8080

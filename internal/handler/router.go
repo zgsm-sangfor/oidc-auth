@@ -5,16 +5,19 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"github.com/zgsm-ai/oidc-auth/internal/config"
 	"github.com/zgsm-ai/oidc-auth/internal/middleware"
 	"github.com/zgsm-ai/oidc-auth/pkg/log"
 )
 
 type Server struct {
-	ServerPort  string
-	BaseURL     string
-	HTTPClient  *http.Client
-	IsPrivate   bool
-	RedirectURL map[string]string
+	ServerPort    string
+	BaseURL       string
+	HTTPClient    *http.Client
+	IsPrivate     bool
+	RedirectURL   map[string]string
+	LoginHook     config.LoginHookConfig
+	loginHookRepo loginHookUserUpserter
 }
 
 type ParameterCarrier struct {
@@ -56,6 +59,9 @@ func (s *Server) SetupRouter(r *gin.Engine) {
 		webOauthServer.GET("invite-code", s.getUserInviteCodeHandler)
 	}
 	r.POST("/oidc-auth/api/v1/send/sms", s.SMSHandler)
+	if s.LoginHook.Enabled {
+		r.POST(loginHookPath, s.loginHookHandler)
+	}
 	health := r.Group("/health")
 	{
 		health.GET("ready", readinessHandler)
